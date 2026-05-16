@@ -139,6 +139,14 @@ def openai_reasoning_model_handler(payload):
     return payload
 
 
+def should_add_xai_affinity_header(url: str, metadata: Optional[dict]) -> bool:
+    if not metadata or not metadata.get('chat_id'):
+        return False
+
+    hostname = urlparse(url).hostname or ''
+    return hostname in {'api.x.ai', 'x.ai'}
+
+
 async def get_headers_and_cookies(
     request: Request,
     url,
@@ -200,6 +208,9 @@ async def get_headers_and_cookies(
 
     if config.get('headers') and isinstance(config.get('headers'), dict):
         headers = {**headers, **config.get('headers')}
+
+    if should_add_xai_affinity_header(url, metadata):
+        headers.setdefault('x-grok-conv-id', metadata['chat_id'])
 
     return headers, cookies
 
