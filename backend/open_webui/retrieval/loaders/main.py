@@ -16,6 +16,7 @@ from langchain_community.document_loaders import (
     TextLoader,
     YoutubeLoader,
 )
+from langchain_community.document_loaders.helpers import detect_file_encodings
 from langchain_core.documents import Document
 
 from open_webui.retrieval.loaders.external_document import ExternalDocumentLoader
@@ -107,6 +108,57 @@ class ExcelLoader:
                 metadata={'source': self.file_path},
             )
         ]
+
+
+class PreferredEncodingTextLoader(TextLoader):
+    """Text loader that prefers GB18030 when GB-family encodings are detected."""
+
+    _GB_FAMILY_ENCODINGS = ('gb18030', 'gbk', 'gb2312')
+
+    def lazy_load(self):
+        text = ''
+
+        try:
+            with open(self.file_path, encoding=self.encoding) as f:
+                text = f.read()
+        except UnicodeDecodeError as e:
+            if not self.autodetect_encoding:
+                raise RuntimeError(f'Error loading {self.file_path}') from e
+
+            for encoding in self._prioritize_detected_encodings(detect_file_encodings(self.file_path)):
+                log.debug(f'Trying encoding: {encoding}')
+                try:
+                    with open(self.file_path, encoding=encoding) as f:
+                        text = f.read()
+                    break
+                except UnicodeDecodeError:
+                    continue
+            else:
+                raise RuntimeError(f'Error loading {self.file_path}') from e
+        except Exception as e:
+            raise RuntimeError(f'Error loading {self.file_path}') from e
+
+        metadata = {'source': str(self.file_path)}
+        yield Document(page_content=text, metadata=metadata)
+
+    @classmethod
+    def _prioritize_detected_encodings(cls, detected_encodings):
+        ordered = []
+        seen = set()
+        detected_names = [item.encoding.lower() for item in detected_encodings if item.encoding]
+
+        if any(name in cls._GB_FAMILY_ENCODINGS for name in detected_names):
+            for encoding in cls._GB_FAMILY_ENCODINGS:
+                if encoding not in seen:
+                    ordered.append(encoding)
+                    seen.add(encoding)
+
+        for name in detected_names:
+            if name not in seen:
+                ordered.append(name)
+                seen.add(name)
+
+        return ordered
 
 
 class PptxLoader:
@@ -277,7 +329,7 @@ class Loader:
             )
         elif self.engine == 'tika' and self.kwargs.get('TIKA_SERVER_URL'):
             if self._is_text_file(file_ext, file_content_type):
-                loader = TextLoader(file_path, autodetect_encoding=True)
+                loader = PreferredEncodingTextLoader(file_path, autodetect_encoding=True)
             else:
                 loader = TikaLoader(
                     url=self.kwargs.get('TIKA_SERVER_URL'),
@@ -329,7 +381,7 @@ class Loader:
             )
         elif self.engine == 'docling' and self.kwargs.get('DOCLING_SERVER_URL'):
             if self._is_text_file(file_ext, file_content_type):
-                loader = TextLoader(file_path, autodetect_encoding=True)
+                loader = PreferredEncodingTextLoader(file_path, autodetect_encoding=True)
             else:
                 # Build params for DoclingLoader
                 params = self.kwargs.get('DOCLING_PARAMS', {})
@@ -426,7 +478,7 @@ class Loader:
                         'Falling back to plain text loading for .rst file. '
                         'Install it with: pip install unstructured'
                     )
-                    loader = TextLoader(file_path, autodetect_encoding=True)
+                    loader = PreferredEncodingTextLoader(file_path, autodetect_encoding=True)
             elif file_ext == 'xml':
                 try:
                     from langchain_community.document_loaders import UnstructuredXMLLoader
@@ -438,11 +490,11 @@ class Loader:
                         'Falling back to plain text loading for .xml file. '
                         'Install it with: pip install unstructured'
                     )
-                    loader = TextLoader(file_path, autodetect_encoding=True)
+                    loader = PreferredEncodingTextLoader(file_path, autodetect_encoding=True)
             elif file_ext in ['htm', 'html']:
                 loader = BSHTMLLoader(file_path, open_encoding='unicode_escape')
             elif file_ext == 'md':
-                loader = TextLoader(file_path, autodetect_encoding=True)
+                loader = PreferredEncodingTextLoader(file_path, autodetect_encoding=True)
             elif file_content_type == 'application/epub+zip':
                 try:
                     from langchain_community.document_loaders import UnstructuredEPubLoader
@@ -501,8 +553,8 @@ class Loader:
                         'Install it with: pip install unstructured'
                     )
             elif self._is_text_file(file_ext, file_content_type):
-                loader = TextLoader(file_path, autodetect_encoding=True)
+                loader = PreferredEncodingTextLoader(file_path, autodetect_encoding=True)
             else:
-                loader = TextLoader(file_path, autodetect_encoding=True)
+                loader = PreferredEncodingTextLoader(file_path, autodetect_encoding=True)
 
         return loader
