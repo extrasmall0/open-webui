@@ -8,6 +8,7 @@ from open_webui.internal.db import Base, JSONField, get_db, get_db_context
 from open_webui.models.groups import Groups
 from open_webui.models.users import User, UserModel, Users, UserResponse
 from open_webui.models.access_grants import AccessGrantModel, AccessGrants
+from open_webui.utils.search import contains_pattern
 
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -286,13 +287,14 @@ class ModelsTable:
             if filter:
                 query_key = filter.get('query')
                 if query_key:
+                    pattern = contains_pattern(query_key)
                     query = query.filter(
                         or_(
-                            Model.name.ilike(f'%{query_key}%'),
-                            Model.base_model_id.ilike(f'%{query_key}%'),
-                            User.name.ilike(f'%{query_key}%'),
-                            User.email.ilike(f'%{query_key}%'),
-                            User.username.ilike(f'%{query_key}%'),
+                            Model.name.ilike(pattern, escape='\\'),
+                            Model.base_model_id.ilike(pattern, escape='\\'),
+                            User.name.ilike(pattern, escape='\\'),
+                            User.email.ilike(pattern, escape='\\'),
+                            User.username.ilike(pattern, escape='\\'),
                         )
                     )
 

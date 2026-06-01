@@ -8,6 +8,7 @@ from open_webui.models.groups import Groups
 from open_webui.models.users import Users, UserResponse
 from open_webui.models.prompt_history import PromptHistories
 from open_webui.models.access_grants import AccessGrantModel, AccessGrants
+from open_webui.utils.search import contains_pattern
 
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -256,13 +257,14 @@ class PromptsTable:
             if filter:
                 query_key = filter.get('query')
                 if query_key:
+                    pattern = contains_pattern(query_key)
                     query = query.filter(
                         or_(
-                            Prompt.name.ilike(f'%{query_key}%'),
-                            Prompt.command.ilike(f'%{query_key}%'),
-                            Prompt.content.ilike(f'%{query_key}%'),
-                            User.name.ilike(f'%{query_key}%'),
-                            User.email.ilike(f'%{query_key}%'),
+                            Prompt.name.ilike(pattern, escape='\\'),
+                            Prompt.command.ilike(pattern, escape='\\'),
+                            Prompt.content.ilike(pattern, escape='\\'),
+                            User.name.ilike(pattern, escape='\\'),
+                            User.email.ilike(pattern, escape='\\'),
                         )
                     )
 

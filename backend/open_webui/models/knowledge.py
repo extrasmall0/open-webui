@@ -16,6 +16,7 @@ from open_webui.models.files import (
 from open_webui.models.groups import Groups
 from open_webui.models.users import User, UserModel, Users, UserResponse
 from open_webui.models.access_grants import AccessGrantModel, AccessGrants
+from open_webui.utils.search import contains_pattern
 
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -221,13 +222,14 @@ class KnowledgeTable:
                 if filter:
                     query_key = filter.get('query')
                     if query_key:
+                        pattern = contains_pattern(query_key)
                         query = query.filter(
                             or_(
-                                Knowledge.name.ilike(f'%{query_key}%'),
-                                Knowledge.description.ilike(f'%{query_key}%'),
-                                User.name.ilike(f'%{query_key}%'),
-                                User.email.ilike(f'%{query_key}%'),
-                                User.username.ilike(f'%{query_key}%'),
+                                Knowledge.name.ilike(pattern, escape='\\'),
+                                Knowledge.description.ilike(pattern, escape='\\'),
+                                User.name.ilike(pattern, escape='\\'),
+                                User.email.ilike(pattern, escape='\\'),
+                                User.username.ilike(pattern, escape='\\'),
                             )
                         )
 

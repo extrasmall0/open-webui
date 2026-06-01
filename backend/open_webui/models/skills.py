@@ -7,6 +7,7 @@ from open_webui.internal.db import Base, get_db, get_db_context
 from open_webui.models.users import Users, UserResponse
 from open_webui.models.groups import Groups
 from open_webui.models.access_grants import AccessGrantModel, AccessGrants
+from open_webui.utils.search import contains_pattern
 
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import JSON, BigInteger, Boolean, Column, String, Text, or_
@@ -230,13 +231,14 @@ class SkillsTable:
                 if filter:
                     query_key = filter.get('query')
                     if query_key:
+                        pattern = contains_pattern(query_key)
                         query = query.filter(
                             or_(
-                                Skill.name.ilike(f'%{query_key}%'),
-                                Skill.description.ilike(f'%{query_key}%'),
-                                Skill.id.ilike(f'%{query_key}%'),
-                                User.name.ilike(f'%{query_key}%'),
-                                User.email.ilike(f'%{query_key}%'),
+                                Skill.name.ilike(pattern, escape='\\'),
+                                Skill.description.ilike(pattern, escape='\\'),
+                                Skill.id.ilike(pattern, escape='\\'),
+                                User.name.ilike(pattern, escape='\\'),
+                                User.email.ilike(pattern, escape='\\'),
                             )
                         )
 
